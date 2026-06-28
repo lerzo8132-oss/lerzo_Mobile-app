@@ -1,0 +1,17 @@
+node_modules/
+.expo/
+.git/
+.claude/
+dist/
+build/
+release/
+coverage/
+android/app/build/
+ios/build/
+*.log
+.DS_Store
+AGENTS.md
+CLAUDE.md
+*.md
+test/
+eas-archive.tar.gz
