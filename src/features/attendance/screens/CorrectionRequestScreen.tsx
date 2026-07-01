@@ -16,6 +16,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { apiClient } from '../../../core/network/apiClient';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Font, Radius, Shadow, Spacing } from '../../../theme';
+import { formatAttendanceTime } from '../../../core/utils/formatDateTime';
 
 const CORRECTION_TYPES = [
   'Missed Check-In',
@@ -49,12 +50,7 @@ export const CorrectionRequestScreen = ({
 
   const formatTimeDisplay = (dateObj: Date | null) => {
     if (!dateObj) return 'Select Time';
-    let hours = dateObj.getHours();
-    const minutes = String(dateObj.getMinutes()).padStart(2, '0');
-    const ampm = hours >= 12 ? 'PM' : 'AM';
-    hours = hours % 12;
-    hours = hours ? hours : 12;
-    return `${String(hours).padStart(2, '0')}:${minutes} ${ampm}`;
+    return formatAttendanceTime(dateObj);
   };
 
   const formatDateDisplay = (dateObj: Date) =>

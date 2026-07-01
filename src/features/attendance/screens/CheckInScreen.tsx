@@ -17,6 +17,7 @@ import { apiClient } from '../../../core/network/apiClient';
 import { ENDPOINTS } from '../../../config/api';
 import { useLocation } from '../../../core/location/LocationContext';
 import { Colors, Font, Radius, Spacing, Shadow } from '../../../theme';
+import { formatAttendanceTime } from '../../../core/utils/formatDateTime';
 import { Ionicons } from '@expo/vector-icons';
 
 export const CheckInScreen = ({ navigation }: { navigation: any }) => {
@@ -105,7 +106,7 @@ export const CheckInScreen = ({ navigation }: { navigation: any }) => {
       if (response.data.success) {
         Alert.alert(
           'Attendance Marked',
-          `Attendance marked successfully${response.data.time ? ` at ${response.data.time}` : ''}.`,
+          `Attendance marked successfully${response.data.time ? ` at ${formatAttendanceTime(response.data.time, { date: new Date() })}` : ''}.`,
           [{ text: 'OK', onPress: () => navigation.dispatch(DrawerActions.jumpTo('My Attendance')) }],
         );
       } else {

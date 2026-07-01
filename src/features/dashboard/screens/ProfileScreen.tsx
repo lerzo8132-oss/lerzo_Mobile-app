@@ -11,6 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuthStore } from '../../auth/useAuthStore';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Font, Radius, Shadow, Spacing } from '../../../theme';
+import { formatScheduleTimeRange } from '../../../core/utils/formatDateTime';
 
 export const ProfileScreen = () => {
   const { staff, logout } = useAuthStore();
@@ -116,7 +117,7 @@ export const ProfileScreen = () => {
                     <View style={styles.timeRow}>
                       <Ionicons name="time-outline" size={12} color={Colors.textTertiary} />
                       <Text style={styles.batchTime}>
-                        {batch.start_time} – {batch.end_time}
+                        {formatScheduleTimeRange(batch.start_time, batch.end_time)}
                       </Text>
                     </View>
                   </View>

@@ -53,8 +53,7 @@ const log = {
 const AUTH_ENDPOINTS_WITHOUT_RETRY = [
   '/auth/refresh',
   '/auth/logout',
-  '/auth/send-otp-or-start',
-  '/auth/firebase-phone-login',
+  '/login',
 ];
 
 const clearLocalSession = async () => {

@@ -1,13 +1,21 @@
 import { create } from 'zustand';
 import { apiClient } from '../../core/network/apiClient';
 import { ENDPOINTS } from '../../config/api';
-import { formatStaffRegistrationError } from '../../core/firebase/firebaseAuthErrors';
 import {
   saveToken,
   getToken,
   saveRefreshToken,
   getRefreshToken,
   clearAuthStorage,
+  saveCentreCode,
+  getCentreCode,
+  saveSessionLoginAt,
+  getSessionLoginAt,
+  saveLastAttendanceDate,
+  getLastAttendanceDate,
+  getLocalDateKey,
+  SESSION_TIMEOUT_MS,
+  clearSessionAttendanceCache,
 } from '../../core/storage/secureStore';
 
 export interface Staff {
@@ -34,13 +42,7 @@ export interface Centre {
   longitude: number;
 }
 
-export interface CentreOption {
-  center_code: string;
-  center_name: string;
-  staff_id: number;
-}
-
-export type LoginResult = 'success' | 'centre_required' | 'failed';
+const SESSION_EXPIRED_MESSAGE = 'Your session has expired. Please login again.';
 
 interface AuthState {
   token: string | null;
@@ -51,25 +53,15 @@ interface AuthState {
   isLoading: boolean;
   error: string | null;
   logoutTimerId: number | null;
-  pendingCentres: CentreOption[];
-  checkPhoneRegistration: (mobile: string) => Promise<{
-    ok: boolean;
-    requiresCentreSelection: boolean;
-    centres: CentreOption[];
-    error?: string;
-  }>;
-  loginWithPhone: (
-    firebaseIdToken: string,
-    mobile: string,
-    centerCode?: string,
-  ) => Promise<LoginResult>;
+  login: (email: string, password: string) => Promise<boolean>;
   refreshAccessToken: () => Promise<boolean>;
   logout: (message?: string) => Promise<void>;
   restoreSession: () => Promise<void>;
   scheduleAutoLogout: () => void;
   cancelAutoLogout: () => void;
   clearError: () => void;
-  clearPendingCentres: () => void;
+  onAppForeground: () => Promise<void>;
+  isSessionExpired: () => Promise<boolean>;
 }
 
 const persistAuthSuccess = async (
@@ -78,10 +70,17 @@ const persistAuthSuccess = async (
   staff: Staff,
   centre: Centre,
 ) => {
+  const loginAt = Date.now();
   await saveToken(accessToken);
   if (refreshToken) {
     await saveRefreshToken(refreshToken);
   }
+  if (centre.center_code) {
+    await saveCentreCode(centre.center_code);
+  }
+  await saveSessionLoginAt(loginAt);
+  await saveLastAttendanceDate(getLocalDateKey());
+
   return {
     token: accessToken,
     refreshToken: refreshToken || null,
@@ -90,8 +89,17 @@ const persistAuthSuccess = async (
     isAuthenticated: true,
     isLoading: false,
     error: null,
-    pendingCentres: [],
   };
+};
+
+const loadProfile = async (accessToken: string) => {
+  const response = await apiClient.get(ENDPOINTS.PROFILE, {
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'X-Lerzo-Silent-Auth': '1',
+    },
+  });
+  return response.data.success ? response.data : null;
 };
 
 export const useAuthStore = create<AuthState>((set, get) => ({
@@ -103,10 +111,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   isLoading: false,
   error: null,
   logoutTimerId: null,
-  pendingCentres: [],
 
   clearError: () => set({ error: null }),
-  clearPendingCentres: () => set({ pendingCentres: [] }),
+
+  isSessionExpired: async () => {
+    const loginAt = await getSessionLoginAt();
+    if (!loginAt) return false;
+    return Date.now() - loginAt >= SESSION_TIMEOUT_MS;
+  },
 
   scheduleAutoLogout: () => {
     const existingTimer = get().logoutTimerId;
@@ -114,21 +126,20 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       clearTimeout(existingTimer);
     }
 
-    const now = new Date();
-    const utcTime = now.getTime() + now.getTimezoneOffset() * 60000;
-    const istTime = new Date(utcTime + 330 * 60000);
-    const nextLogout = new Date(istTime);
-    nextLogout.setHours(23, 0, 0, 0);
-    if (nextLogout <= istTime) {
-      nextLogout.setDate(nextLogout.getDate() + 1);
-    }
+    void getSessionLoginAt().then((loginAt) => {
+      if (!loginAt) return;
+      const remaining = SESSION_TIMEOUT_MS - (Date.now() - loginAt);
+      if (remaining <= 0) {
+        void get().logout(SESSION_EXPIRED_MESSAGE);
+        return;
+      }
 
-    const delay = nextLogout.getTime() - istTime.getTime();
-    const timerId = setTimeout(async () => {
-      await get().logout('Session expired. Please login again.');
-    }, delay) as unknown as number;
+      const timerId = setTimeout(async () => {
+        await get().logout(SESSION_EXPIRED_MESSAGE);
+      }, remaining) as unknown as number;
 
-    set({ logoutTimerId: timerId });
+      set({ logoutTimerId: timerId });
+    });
   },
 
   cancelAutoLogout: () => {
@@ -139,87 +150,34 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ logoutTimerId: null });
   },
 
-  checkPhoneRegistration: async (mobile) => {
-    try {
-      const response = await apiClient.post(
-        ENDPOINTS.SEND_OTP_START,
-        { mobile },
-        { headers: { 'X-Lerzo-Silent-Auth': '1' } },
-      );
-      if (response.data.success) {
-        return {
-          ok: true,
-          requiresCentreSelection: !!response.data.requires_centre_selection,
-          centres: response.data.centres || [],
-        };
-      }
-      return {
-        ok: false,
-        requiresCentreSelection: false,
-        centres: [],
-        error: response.data.error || 'Unable to verify mobile number.',
-      };
-    } catch (err: any) {
-      const apiError = err.response?.data?.error;
-      const status = err.response?.status;
+  login: async (email, password) => {
+    const LOGIN_FAILURE_MESSAGE = 'User not found';
 
-      if (status === 403 && apiError) {
-        return {
-          ok: false,
-          requiresCentreSelection: false,
-          centres: [],
-          error: apiError,
-        };
-      }
-
-      if (status === 404 && apiError) {
-        return {
-          ok: false,
-          requiresCentreSelection: false,
-          centres: [],
-          error: formatStaffRegistrationError(apiError),
-        };
-      }
-
-      // Route missing on older backend — allow OTP; login API validates after OTP.
-      if (status === 404 && !apiError) {
-        return {
-          ok: true,
-          requiresCentreSelection: false,
-          centres: [],
-        };
-      }
-
-      if (err?.isNetworkError) {
-        return {
-          ok: true,
-          requiresCentreSelection: false,
-          centres: [],
-        };
-      }
-
-      return {
-        ok: false,
-        requiresCentreSelection: false,
-        centres: [],
-        error: formatStaffRegistrationError(apiError) || 'Unable to verify mobile number.',
-      };
-    }
-  },
-
-  loginWithPhone: async (firebaseIdToken, mobile, centerCode) => {
     set({ isLoading: true, error: null });
 
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !trimmedEmail.includes('@')) {
+      console.error('[Auth] login failed: invalid email format');
+      set({ isLoading: false, error: LOGIN_FAILURE_MESSAGE });
+      return false;
+    }
+    if (!password) {
+      console.error('[Auth] login failed: empty password');
+      set({ isLoading: false, error: LOGIN_FAILURE_MESSAGE });
+      return false;
+    }
+
     try {
+      const storedCentreCode = await getCentreCode();
       const payload: Record<string, string> = {
-        firebase_id_token: firebaseIdToken,
-        mobile,
+        email: trimmedEmail,
+        password,
       };
-      if (centerCode) {
-        payload.center_code = centerCode.trim().toUpperCase();
+      if (storedCentreCode) {
+        payload.center_code = storedCentreCode.trim().toUpperCase();
       }
 
-      const response = await apiClient.post(ENDPOINTS.FIREBASE_PHONE_LOGIN, payload);
+      const response = await apiClient.post(ENDPOINTS.LOGIN, payload);
 
       if (response.data.success) {
         const accessToken = response.data.access_token || response.data.token;
@@ -228,54 +186,49 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         let resolvedStaff = staff;
         let resolvedCentre = centre;
         try {
-          const profileRes = await apiClient.get(ENDPOINTS.PROFILE, {
-            headers: { Authorization: `Bearer ${accessToken}` },
-          });
-          if (profileRes.data.success) {
-            resolvedStaff = profileRes.data.staff;
-            resolvedCentre = profileRes.data.centre;
+          const profile = await loadProfile(accessToken);
+          if (profile) {
+            resolvedStaff = profile.staff;
+            resolvedCentre = profile.centre;
           }
         } catch (profileErr) {
-          console.warn('[OTP] profile fetch after login failed, using login payload', profileErr);
+          console.warn('[Auth] profile fetch after login failed, using login payload', profileErr);
         }
 
         set(await persistAuthSuccess(accessToken, refreshToken, resolvedStaff, resolvedCentre));
         get().scheduleAutoLogout();
-        return 'success';
+        return true;
       }
 
+      console.error('[Auth] login failed:', {
+        status: response.status,
+        error: response.data?.error,
+        data: response.data,
+      });
       set({
-        error: response.data.error || 'Login failed',
+        error: LOGIN_FAILURE_MESSAGE,
         isLoading: false,
       });
-      return 'failed';
+      return false;
     } catch (err: any) {
       const data = err.response?.data;
-
-      if (data?.requires_centre_selection && Array.isArray(data.centres)) {
-        set({
-          pendingCentres: data.centres,
-          isLoading: false,
-          error: data.error || 'Select your centre to continue.',
-        });
-        return 'centre_required';
-      }
-
-      const errMsg =
-        data?.error ||
-        (err?.isNetworkError
-          ? 'Cannot connect to server.\nCheck your internet connection and try again.'
-          : err.message || 'An unexpected error occurred. Please try again.');
+      console.error('[Auth] login failed:', {
+        status: err.response?.status,
+        error: data?.error,
+        message: err.message,
+        isNetworkError: err?.isNetworkError,
+        data,
+      });
 
       if (err.response?.status === 403) {
         await clearAuthStorage();
       }
 
       set({
-        error: errMsg,
+        error: LOGIN_FAILURE_MESSAGE,
         isLoading: false,
       });
-      return 'failed';
+      return false;
     }
   },
 
@@ -312,6 +265,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   logout: async (message?: string) => {
+    get().cancelAutoLogout();
     const token = await getToken();
     if (token) {
       try {
@@ -331,10 +285,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
 
     await clearAuthStorage();
-    const timer = get().logoutTimerId;
-    if (timer) {
-      clearTimeout(timer);
-    }
     set({
       token: null,
       refreshToken: null,
@@ -343,25 +293,58 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       isAuthenticated: false,
       error: message || null,
       logoutTimerId: null,
-      pendingCentres: [],
     });
+  },
+
+  onAppForeground: async () => {
+    if (!get().isAuthenticated) return;
+
+    if (await get().isSessionExpired()) {
+      await get().logout(SESSION_EXPIRED_MESSAGE);
+      return;
+    }
+
+    const today = getLocalDateKey();
+    const lastDate = await getLastAttendanceDate();
+    if (lastDate === today) return;
+
+    await clearSessionAttendanceCache();
+    await saveLastAttendanceDate(today);
+
+    const token = get().token || (await getToken());
+    if (!token) return;
+
+    try {
+      const profile = await loadProfile(token);
+      if (profile) {
+        set({
+          staff: profile.staff,
+          centre: profile.centre,
+        });
+        if (profile.centre?.center_code) {
+          await saveCentreCode(profile.centre.center_code);
+        }
+      }
+    } catch {
+      // Keep existing profile if background refresh fails.
+    }
   },
 
   restoreSession: async () => {
     set({ isLoading: true });
     try {
+      if (await get().isSessionExpired()) {
+        await clearAuthStorage();
+        set({
+          isLoading: false,
+          isAuthenticated: false,
+          error: SESSION_EXPIRED_MESSAGE,
+        });
+        return;
+      }
+
       let token = await getToken();
       const refreshToken = await getRefreshToken();
-
-      const loadProfile = async (accessToken: string) => {
-        const response = await apiClient.get(ENDPOINTS.PROFILE, {
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
-            'X-Lerzo-Silent-Auth': '1',
-          },
-        });
-        return response.data.success ? response.data : null;
-      };
 
       if (token) {
         try {
@@ -376,6 +359,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
               isLoading: false,
               error: null,
             });
+            if (profile.centre?.center_code) {
+              await saveCentreCode(profile.centre.center_code);
+            }
+            await saveLastAttendanceDate(getLocalDateKey());
             get().scheduleAutoLogout();
             return;
           }
@@ -386,7 +373,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
             set({
               isLoading: false,
               isAuthenticated: false,
-              error: null,
+              error: status === 403 ? SESSION_EXPIRED_MESSAGE : null,
             });
             return;
           }
@@ -410,6 +397,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
                   isLoading: false,
                   error: null,
                 });
+                if (profile.centre?.center_code) {
+                  await saveCentreCode(profile.centre.center_code);
+                }
+                await saveLastAttendanceDate(getLocalDateKey());
                 get().scheduleAutoLogout();
                 return;
               }

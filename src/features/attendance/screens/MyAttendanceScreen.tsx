@@ -16,6 +16,7 @@ import { apiClient } from '../../../core/network/apiClient';
 import { API_BASE_URL } from '../../../config/api';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Font, Radius, Spacing, Shadow } from '../../../theme';
+import { formatAttendanceTime } from '../../../core/utils/formatDateTime';
 
 const { width } = Dimensions.get('window');
 const CELL_SIZE = (width - 80) / 7;
@@ -249,12 +250,12 @@ export const MyAttendanceScreen = ({ navigation }: { navigation: any }) => {
 
             <View style={styles.detailRow}>
               <Text style={styles.detailLabel}>Check-In:</Text>
-              <Text style={styles.detailValue}>{selectedDayDetails.check_in || '—'}</Text>
+              <Text style={styles.detailValue}>{formatAttendanceTime(selectedDayDetails.check_in, { date: selectedDayDetails.date })}</Text>
             </View>
 
             <View style={styles.detailRow}>
               <Text style={styles.detailLabel}>Check-Out:</Text>
-              <Text style={styles.detailValue}>{selectedDayDetails.check_out || '—'}</Text>
+              <Text style={styles.detailValue}>{formatAttendanceTime(selectedDayDetails.check_out, { date: selectedDayDetails.date })}</Text>
             </View>
 
             <View style={styles.detailRow}>

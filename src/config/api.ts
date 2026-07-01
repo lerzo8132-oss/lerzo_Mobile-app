@@ -24,8 +24,6 @@ export const ENDPOINTS = {
   HEALTH: '/health',
 
   LOGIN: '/login',
-  SEND_OTP_START: '/auth/send-otp-or-start',
-  FIREBASE_PHONE_LOGIN: '/auth/firebase-phone-login',
   REFRESH: '/auth/refresh',
   LOGOUT: '/auth/logout',
 

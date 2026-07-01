@@ -14,7 +14,7 @@ import { createDrawerNavigator, DrawerContentScrollView, DrawerItem } from '@rea
 import { Ionicons } from '@expo/vector-icons';
 
 import { useAuthStore } from '../features/auth/useAuthStore';
-import { PhoneLoginScreen } from '../features/auth/screens/PhoneLoginScreen';
+import { StaffLoginScreen } from '../features/auth/screens/StaffLoginScreen';
 import { DashboardScreen } from '../features/dashboard/screens/DashboardScreen';
 import { CheckInScreen } from '../features/attendance/screens/CheckInScreen';
 import { BatchesScreen } from '../features/students/screens/BatchesScreen';
@@ -173,7 +173,7 @@ export const AppNavigator = () => {
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {!isAuthenticated ? (
           <>
-            <Stack.Screen name="Login"          component={PhoneLoginScreen} />
+            <Stack.Screen name="Login" component={StaffLoginScreen} />
           </>
         ) : (
           <Stack.Screen name="AppDrawer" component={AppDrawer} />

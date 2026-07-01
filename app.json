@@ -4,21 +4,22 @@
     "slug": "lerzo",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/lerzo_logo.png",
-    "userInterfaceStyle": "light",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
     "splash": {
-      "image": "./assets/images/lerzo_logo.png",
+      "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#FFFFFF"
+      "backgroundColor": "#261E44"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "icon": "./assets/icon.png"
     },
     "android": {
       "package": "com.lerzo.app",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/lerzo_logo.png",
+        "backgroundColor": "#261E44",
+        "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
@@ -32,8 +33,7 @@
     },
     "plugins": [
       "expo-secure-store",
-      "@react-native-community/datetimepicker",
-      "expo-font"
+      "@react-native-community/datetimepicker"
     ],
     "extra": {
       "eas": {

@@ -14,6 +14,7 @@ import { apiClient } from '../../../core/network/apiClient';
 import { ENDPOINTS } from '../../../config/api';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Font, Radius, Shadow, Spacing } from '../../../theme';
+import { formatScheduleTimeRange } from '../../../core/utils/formatDateTime';
 
 interface Batch {
   id: number;
@@ -93,7 +94,7 @@ const BatchCard = ({
             )}
             <View style={styles.metaRow}>
               <Ionicons name="time-outline" size={13} color={Colors.textTertiary} />
-              <Text style={styles.metaText}>{item.start_time} – {item.end_time}</Text>
+              <Text style={styles.metaText}>{formatScheduleTimeRange(item.start_time, item.end_time)}</Text>
             </View>
           </View>
         </View>

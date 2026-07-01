@@ -15,6 +15,7 @@ import { useAuthStore } from '../../auth/useAuthStore';
 import { apiClient } from '../../../core/network/apiClient';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Font, Radius, Spacing, Shadow } from '../../../theme';
+import { formatAttendanceTime } from '../../../core/utils/formatDateTime';
 
 const { width } = Dimensions.get('window');
 
@@ -175,13 +176,13 @@ export const DashboardScreen = ({ navigation }: { navigation: any }) => {
             {todayState === 'marked' ? (
               <View style={styles.markedBadge}>
                 <Ionicons name="checkmark-circle" size={18} color={Colors.presentText} />
-                <Text style={styles.markedText}>Marked at {todayCheckInTime}</Text>
+                <Text style={styles.markedText}>Marked at {formatAttendanceTime(todayCheckInTime, { date: getLocalDateKey() })}</Text>
               </View>
             ) : todayState === 'pending' ? (
               <View style={styles.pendingBadge}>
                 <Ionicons name="time-outline" size={18} color={Colors.pendingText} />
                 <Text style={styles.pendingText}>
-                  Submitted at {todayCheckInTime || '—'} · Awaiting approval
+                  Submitted at {formatAttendanceTime(todayCheckInTime, { date: getLocalDateKey() }) || '—'} · Awaiting approval
                 </Text>
               </View>
             ) : todayState === 'rejected' ? (
@@ -189,7 +190,7 @@ export const DashboardScreen = ({ navigation }: { navigation: any }) => {
                 <View style={styles.rejectedBadge}>
                   <Ionicons name="close-circle" size={18} color={Colors.absentText} />
                   <Text style={styles.rejectedText}>
-                    Rejected{todayCheckInTime ? ` at ${todayCheckInTime}` : ''}
+                    Rejected{todayCheckInTime ? ` at ${formatAttendanceTime(todayCheckInTime, { date: getLocalDateKey() })}` : ''}
                   </Text>
                 </View>
                 {todayRejectionReason ? (

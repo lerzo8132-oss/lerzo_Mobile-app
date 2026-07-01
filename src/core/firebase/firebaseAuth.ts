@@ -1,3 +1,7 @@
+/**
+ * Firebase client utilities (config + auth helpers).
+ * Staff mobile login uses email/password via /login — phone OTP auth is not used.
+ */
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { initializeApp, getApps, FirebaseApp } from 'firebase/app';

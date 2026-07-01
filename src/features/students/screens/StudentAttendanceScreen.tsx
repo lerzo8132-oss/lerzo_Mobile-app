@@ -16,6 +16,7 @@ import { apiClient } from '../../../core/network/apiClient';
 import { ENDPOINTS } from '../../../config/api';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Font, Radius, Shadow, Spacing } from '../../../theme';
+import { formatScheduleTimeRange } from '../../../core/utils/formatDateTime';
 
 type AttendanceStatus = 'Present' | 'Absent' | 'Late';
 
@@ -286,7 +287,7 @@ export const StudentAttendanceScreen = ({ route, navigation }: { route: any; nav
                 <Text style={styles.batchName}>{batch.name}</Text>
                 <View style={styles.timeRow}>
                   <Ionicons name="time-outline" size={13} color={Colors.textSecondary} />
-                  <Text style={styles.batchTime}>{batch.start_time} – {batch.end_time}</Text>
+                  <Text style={styles.batchTime}>{formatScheduleTimeRange(batch.start_time, batch.end_time)}</Text>
                 </View>
               </View>
               <View style={styles.totalBadge}>
