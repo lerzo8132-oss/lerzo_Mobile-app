@@ -2,12 +2,11 @@ import { registerRootComponent } from 'expo';
 
 import App from './App';
 
-// Disable debug console logging in production
+// Disable verbose debug logging in production; keep warn/error for diagnostics
 if (!__DEV__) {
   console.log = () => {};
   console.info = () => {};
-  console.warn = () => {};
-  console.error = () => {};
+  console.debug = () => {};
 }
 
 // registerRootComponent calls AppRegistry.registerComponent('main', () => App);

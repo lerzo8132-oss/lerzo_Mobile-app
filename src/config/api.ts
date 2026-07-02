@@ -12,10 +12,6 @@ export const API_BASE_URL = 'https://app.lerzo.com/api/staff';
 export const MOBILE_API_BASE = 'https://app.lerzo.com/api/mobile';
 export const MOBILE_CONFIG_URL = `${MOBILE_API_BASE}/config`;
 
-console.log('[API CONFIG]');
-console.log('Environment = production');
-console.log('[API CONFIG] API_BASE_URL:', API_BASE_URL);
-
 // ── Health check endpoint (no auth required) ─────────────────
 export const HEALTH_URL = `${API_BASE_URL}/health`;
 
